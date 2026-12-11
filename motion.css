@@ -82,6 +82,10 @@ html, body { overflow-x: clip; }
 .method-film[data-scroll] .method-window { overflow: clip; }
 .method-film[data-scroll] .steps { position: relative; }
 .method-film[data-scroll] .step-image { max-height: clamp(11rem, 31svh, 22rem); }
+.method-film[data-scroll] .step:not([data-current]) .step-image { opacity: .5; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.reduce-motion) .method-film[data-scroll] .step-image { transition: opacity 185ms var(--ease); }
+}
 .method-ruler { padding-top: .85rem; }
 .method-progress {
   position: relative;

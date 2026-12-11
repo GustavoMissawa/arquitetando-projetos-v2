@@ -84,6 +84,64 @@ export function initStudio(studio, motion, clock) {
   clock.add(paint);
 }
 
+export function initStudioCounters(notes, motion) {
+  if (!("IntersectionObserver" in window) || motion.reduced) return;
+
+  const numbers = [...notes.querySelectorAll("[data-total]")];
+  const active = new Map();
+  const duration = 950;
+  let frame = 0;
+
+  function count(now) {
+    frame = 0;
+    for (const [node, item] of active) {
+      const progress = clamp((now - item.start) / duration);
+      const eased = 1 - (1 - progress) ** 3;
+      item.value.textContent = Math.floor(item.total * eased) + item.suffix;
+      if (progress === 1) active.delete(node);
+    }
+    if (active.size) frame = requestAnimationFrame(count);
+  }
+
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting || entry.intersectionRatio < .55) continue;
+      const node = entry.target;
+      observer.unobserve(node);
+      if (motion.reduced) continue;
+
+      const total = Number.parseInt(node.dataset.total, 10);
+      const suffix = node.dataset.total.endsWith("+") ? "+" : "";
+      const value = node.querySelector("[data-count-value]");
+      value.textContent = "0" + suffix;
+      active.set(node, { start: performance.now(), total, suffix, value });
+      if (!frame) frame = requestAnimationFrame(count);
+    }
+  }, { rootMargin: "0px 0px -28px 0px", threshold: .55 });
+
+  function observeBelowFold() {
+    if (motion.reduced) return;
+    for (const node of numbers) {
+      if (node.getBoundingClientRect().top >= innerHeight) observer.observe(node);
+    }
+  }
+
+  if (document.readyState === "complete") {
+    requestAnimationFrame(observeBelowFold);
+  } else {
+    addEventListener("pageshow", () => requestAnimationFrame(observeBelowFold), { once: true });
+  }
+
+  motion.addEventListener("change", () => {
+    if (!motion.reduced) return;
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+    frame = 0;
+    for (const [node, item] of active) item.value.textContent = node.dataset.total;
+    active.clear();
+  });
+}
+
 export function initMethod(section, motion, clock) {
   const film = section.querySelector(".method-film");
   const panel = film.querySelector(".method-panel");
@@ -93,13 +151,14 @@ export function initMethod(section, motion, clock) {
   const ruler = panel.querySelector(".method-ruler");
   const buttons = [...ruler.querySelectorAll("button")];
   const line = ruler.querySelector(".method-progress i");
-  let current = 0;
+  let current = -1;
   let distance = 0;
   let stickyTop = 0;
 
   function mark(index) {
     if (current === index) return;
     current = index;
+    cards.forEach((card, i) => card.toggleAttribute("data-current", i === index));
     buttons.forEach((button, i) => i === index
       ? button.setAttribute("aria-current", "step")
       : button.removeAttribute("aria-current"));
@@ -110,7 +169,6 @@ export function initMethod(section, motion, clock) {
     film.style.removeProperty("--travel");
     strip.style.removeProperty("transform");
     line.style.removeProperty("transform");
-    for (const card of cards) card.querySelector(".step-image").style.removeProperty("opacity");
     ruler.hidden = true;
     mark(0);
   }
@@ -120,6 +178,7 @@ export function initMethod(section, motion, clock) {
       disable();
       return;
     }
+    if (current < 0) mark(0);
     film.setAttribute("data-scroll", "");
     ruler.hidden = false;
     stickyTop = Number.parseFloat(getComputedStyle(panel).top);
@@ -146,9 +205,6 @@ export function initMethod(section, motion, clock) {
     const shift = Math.max(0, Math.min(max, activeCenter - windowBox.clientWidth / 2));
     strip.style.transform = "translate3d(" + -shift + "px, 0, 0)";
     line.style.transform = "scaleX(" + progress + ")";
-    cards.forEach((card, i) => {
-      card.querySelector(".step-image").style.opacity = 1 - Math.min(1, Math.abs(i - position)) * .28;
-    });
     mark(Math.round(position));
   }
 

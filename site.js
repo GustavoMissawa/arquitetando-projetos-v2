@@ -1,7 +1,9 @@
 import { initProjectViewer } from "./gallery.js";
 import { initWalkthrough } from "./scene.js";
 import { createFrameClock, initReveals } from "./motion.js";
-import { initStudio, initMethod, initProjectIndex, initContact } from "./editorial.js";
+import { initStudio, initStudioCounters, initMethod, initProjectIndex, initContact } from "./editorial.js";
+
+import { initInstagram } from "./instagram.js";
 
 const desktop = window.matchMedia("(min-width: 761px) and (min-height: 561px)");
 const systemPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -37,45 +39,6 @@ clock.add(({ height, scroll }) => {
   if (Math.abs(offset) >= 5) previousScroll = scroll;
 });
 motion.addEventListener("change", clock.request);
-
-const filmToggle = document.querySelector(".film-toggle");
-const filmView = document.querySelector(".film-view");
-const filmCover = filmView.querySelector("img");
-const filmLink = document.querySelector(".film-actions a");
-let player;
-filmToggle.hidden = false;
-
-function closeFilm() {
-  player?.remove();
-  player = null;
-  filmCover.hidden = false;
-  filmToggle.textContent = "Assistir ao Reel";
-  filmToggle.setAttribute("aria-expanded", "false");
-}
-
-filmToggle.addEventListener("click", () => {
-  if (player) {
-    closeFilm();
-    return;
-  }
-
-  const frame = document.createElement("iframe");
-  frame.title = "Reel no Instagram — Decorado Mood Tucuruvi";
-  frame.src = "https://www.instagram.com/reel/DgaosFmps-2/embed/";
-  frame.referrerPolicy = "strict-origin-when-cross-origin";
-  frame.allowFullscreen = true;
-  frame.addEventListener("error", () => {
-    if (player !== frame) return;
-
-    closeFilm();
-    filmLink.focus({ preventScroll: true });
-  }, { once: true });
-  player = frame;
-  filmView.append(frame);
-  filmCover.hidden = true;
-  filmToggle.textContent = "Fechar vídeo";
-  filmToggle.setAttribute("aria-expanded", "true");
-});
 
 const form = document.querySelector(".briefing");
 const nameField = form.elements.nome;
@@ -119,7 +82,9 @@ nameField.addEventListener("input", () => nameField.setCustomValidity(""));
 initProjectViewer(document.querySelector(".project-dialog"), motion);
 initWalkthrough(document.querySelector(".walkthrough"), desktop, motion, clock);
 initStudio(document.querySelector(".studio"), motion, clock);
+initStudioCounters(document.querySelector(".studio-notes"), motion);
 initMethod(document.querySelector(".method"), motion, clock);
+initInstagram(document.querySelector(".instagram"), document.querySelector(".instagram-dialog"), motion, clock);
 initProjectIndex(document.querySelector(".portfolio"), motion, clock);
 initContact(document.querySelector(".contact"), document.querySelector(".site-footer"), motion, clock);
 initReveals(motion);
