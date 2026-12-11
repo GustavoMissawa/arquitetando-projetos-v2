@@ -966,3 +966,70 @@ body:has(.project-dialog[open]) { overflow: hidden; }
 }
 .team-preview strong { display: block; margin-bottom: .24rem; font-size: 1.08rem; }
 .team-preview span { display: block; font-size: .88rem; line-height: 1.4; }
+
+/* Compact editorial strip on phones; desktop composition stays intact. */
+@media (max-width: 760px) {
+  .instagram {
+    --card-gap: .58rem;
+    padding-block: clamp(2rem, 7vw, 3.25rem);
+  }
+  .instagram-header {
+    display: grid;
+    justify-content: stretch;
+    gap: .42rem;
+    margin-bottom: .65rem;
+  }
+  .instagram-header > div { min-width: 0; }
+  .instagram-header .display {
+    max-width: none;
+    font-size: clamp(1.65rem, 5.9vw, 2.45rem);
+    line-height: 1.05;
+    letter-spacing: -.035em;
+    text-wrap: pretty;
+  }
+  .instagram-header p {
+    max-width: 36ch;
+    margin-top: .38rem;
+    font-size: .875rem;
+    line-height: 1.42;
+  }
+  .instagram-controls {
+    justify-content: space-between;
+    column-gap: .8rem;
+    row-gap: 0;
+  }
+  .instagram-controls > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: .82rem;
+  }
+  .instagram-pause {
+    min-height: 44px;
+    padding: .4rem .62rem;
+    font-size: .8rem;
+  }
+  .instagram-card {
+    width: clamp(9rem, 47vw, 13rem);
+    border-radius: .55rem;
+  }
+  .instagram-card-media {
+    height: clamp(5rem, 26vw, 7rem);
+  }
+  .instagram-card-type {
+    top: .32rem;
+    left: .38rem;
+    padding: .14rem .38rem;
+    font-size: .65rem;
+  }
+  .instagram-card-caption {
+    gap: .33rem;
+    padding: .46rem .52rem .52rem;
+  }
+  .instagram-card-title {
+    font-size: .96rem;
+    line-height: 1.14;
+    letter-spacing: -.02em;
+  }
+  .instagram-card-action { font-size: .73rem; }
+}
