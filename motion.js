@@ -4,11 +4,13 @@ export const smoothstep = (value) => value * value * (3 - 2 * value);
 
 export function createFrameClock() {
   const painters = [];
+  const measures = [];
   let frame = 0;
 
   function paint() {
     frame = 0;
     const viewport = { width: document.documentElement.clientWidth, height: window.innerHeight, scroll: window.scrollY };
+    for (const measure of measures) measure(viewport);
     for (const painter of painters) painter(viewport);
   }
 
@@ -21,6 +23,10 @@ export function createFrameClock() {
   window.addEventListener("pageshow", request);
   return {
     request,
+    measure(reader) {
+      measures.push(reader);
+      request();
+    },
     add(painter) {
       painters.push(painter);
       request();

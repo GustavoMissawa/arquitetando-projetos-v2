@@ -1,4 +1,4 @@
-export function initInstagram(section, dialog, motion, clock) {
+export function initInstagram(section, dialog, motion) {
   if (typeof dialog.showModal !== "function") return;
 
   const pause = section.querySelector(".instagram-pause");
@@ -12,10 +12,15 @@ export function initInstagram(section, dialog, motion, clock) {
     original: window.querySelector(".instagram-set"),
     copies: [],
     period: 0,
+    duration: 0,
+    phase: 0,
+    animation: null,
   }));
   const posts = [...rails.querySelectorAll("a.instagram-card")];
   const narrow = matchMedia("(max-width: 900px)");
+  const canAnimate = "IntersectionObserver" in window && typeof Element.prototype.animate === "function";
   let paused = false;
+  let inView = false;
   let readingWithKeyboard = false;
   let opener;
 
@@ -36,49 +41,69 @@ export function initInstagram(section, dialog, motion, clock) {
     return copy;
   }
 
+  function discardLoop(row) {
+    if (!row.animation) return;
+    row.phase = ((Number(row.animation.currentTime) / row.duration) % 1 + 1) % 1;
+    row.animation.cancel();
+    row.animation = null;
+  }
+
+  function syncPlayback() {
+    const play = inView && !paused && !dialog.open && !document.hidden;
+    for (const { animation } of rows) {
+      if (!animation) continue;
+      if (play && animation.playState !== "running") animation.play();
+      if (!play && animation.playState !== "paused") animation.pause();
+    }
+  }
+
   function measure() {
     if (!section.hasAttribute("data-moving")) return;
-    for (const row of rows) {
+
+    const speed = narrow.matches ? 35 : 48;
+    rows.forEach((row, index) => {
       const gap = Number.parseFloat(getComputedStyle(row.track).columnGap) || 0;
-      row.period = row.original.getBoundingClientRect().width + gap;
-      if (!row.period) continue;
-      const count = Math.max(2, Math.ceil(row.window.clientWidth / row.period) + 1);
-      while (row.copies.length < count) {
+      const period = row.original.getBoundingClientRect().width + gap;
+      if (!period) return;
+
+      // One full cycle moves outside the viewport; cover only the remaining visible width.
+      const copies = Math.max(1, Math.ceil(row.window.clientWidth / period));
+      while (row.copies.length < copies) {
         const copy = duplicate(row);
         row.track.append(copy);
         row.copies.push(copy);
       }
-      while (row.copies.length > count) row.copies.pop().remove();
-    }
-    clock.request();
+      while (row.copies.length > copies) row.copies.pop().remove();
+
+      const duration = 1000 * period / speed;
+      if (row.animation && row.period === period && row.duration === duration) return;
+      discardLoop(row);
+      row.period = period;
+      row.duration = duration;
+
+      const offsets = index === 0 ? [-period, 0] : [0, -period];
+      const keyframes = offsets.map((offset) => ({ transform: "translate3d(" + offset + "px,0,0)" }));
+      row.animation = row.track.animate(keyframes, { duration, iterations: Infinity });
+      row.animation.currentTime = row.phase * duration;
+    });
+    syncPlayback();
   }
 
   function sync() {
-    const moving = !motion.reduced && !paused && !readingWithKeyboard;
-    pause.hidden = motion.reduced;
+    const moving = canAnimate && !motion.reduced && !readingWithKeyboard;
+    pause.hidden = !canAnimate || motion.reduced;
     pause.setAttribute("aria-pressed", String(paused));
-    if (moving && !section.hasAttribute("data-moving")) {
-      for (const row of rows) row.window.scrollLeft = 0;
-      section.setAttribute("data-moving", "");
-      measure();
-    } else if (!moving) {
+    if (moving) {
+      if (!section.hasAttribute("data-moving")) {
+        for (const row of rows) row.window.scrollLeft = 0;
+        section.setAttribute("data-moving", "");
+        measure();
+      }
+      syncPlayback();
+    } else {
+      for (const row of rows) discardLoop(row);
       section.removeAttribute("data-moving");
-      for (const row of rows) row.track.style.removeProperty("transform");
     }
-  }
-
-  function paint({ height }) {
-    if (!section.hasAttribute("data-moving")) return;
-
-    const box = rails.getBoundingClientRect();
-    if (box.bottom <= 0 || box.top >= height) return;
-    const displacement = (height - box.top) * (narrow.matches ? .2 : .3);
-    rows.forEach((row, index) => {
-      if (!row.period) return;
-      const phase = displacement % row.period;
-      const offset = index === 0 ? phase - row.period : -phase;
-      row.track.style.transform = "translate3d(" + offset + "px,0,0)";
-    });
   }
 
   pause.addEventListener("click", () => {
@@ -128,6 +153,7 @@ export function initInstagram(section, dialog, motion, clock) {
     frame.allowFullscreen = true;
     embed.replaceChildren(frame);
     dialog.showModal();
+    syncPlayback();
   });
   function closePost() {
     embed.replaceChildren();
@@ -153,6 +179,13 @@ export function initInstagram(section, dialog, motion, clock) {
   window.addEventListener("resize", measure, { passive: true });
   document.fonts?.ready.then(measure);
   motion.addEventListener("change", sync);
-  clock.add(paint);
+  if (canAnimate) {
+    const visibility = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting && entry.intersectionRatio >= .15;
+      syncPlayback();
+    }, { rootMargin: "0px 0px -18px 0px", threshold: .15 });
+    visibility.observe(rails);
+    document.addEventListener("visibilitychange", syncPlayback);
+  }
   sync();
 }

@@ -37,6 +37,17 @@ html, body { overflow-x: clip; }
   content: "";
   pointer-events: none;
 }
+/* Continue the existing paper tint past the sticky caption's bottom edge.
+   The static fade affects only the backdrop, not the text or controls. */
+.walkthrough[data-layout] .chapter-caption::after {
+  position: absolute;
+  z-index: -1;
+  inset: 100% calc(50% - 50vw) auto;
+  height: clamp(4rem, 13vh, 9rem);
+  background: linear-gradient(to bottom, var(--paper), rgb(243 240 233 / .88) 20%, rgb(243 240 233 / .46) 55%, rgb(243 240 233 / .10) 83%, transparent);
+  content: "";
+  pointer-events: none;
+}
 .walkthrough[data-motion] .scene-progress { z-index: 2; }
 .scene-wall .plate:is(:nth-child(9), :nth-child(12), :nth-child(14)) { filter: saturate(.86) blur(.75px); }
 

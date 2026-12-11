@@ -618,10 +618,8 @@ a { color: inherit; }
 .instagram-card {
   display: flex;
   flex-direction: column;
-  align-items: start;
-  width: clamp(17rem, 30vw, 25.5rem);
-  min-height: clamp(11rem, 14vw, 14rem);
-  padding: clamp(1rem, 1.8vw, 1.6rem);
+  width: clamp(16.75rem, 29vw, 24.5rem);
+  overflow: hidden;
   border: 1px solid rgb(255 255 255 / .19);
   border-radius: .9rem;
   background: linear-gradient(155deg, #233049, #151e30);
@@ -629,16 +627,45 @@ a { color: inherit; }
   text-decoration: none;
   cursor: pointer;
 }
-.instagram-card-type { color: var(--instagram-muted); font-size: .78rem; font-weight: 640; }
-.instagram-card-title {
-  margin: .65rem 0 .35rem;
-  font-size: clamp(1.23rem, 2.12vw, 1.85rem);
-  font-weight: 530;
-  line-height: 1.08;
-  letter-spacing: -.046em;
+.instagram-card-media {
+  position: relative;
+  display: block;
+  height: clamp(8.6rem, 12vw, 12.2rem);
+  background: #222d41;
 }
-.instagram-card-copy { color: var(--instagram-muted); font-size: .93rem; line-height: 1.43; }
-.instagram-card-action { margin-top: auto; padding-top: 1rem; font-size: .86rem; font-weight: 540; }
+.instagram-card-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 52%;
+}
+.instagram-card-photo--reel { object-position: 50% 47%; }
+.instagram-card-photo--lavabo { object-position: 50% 38%; }
+.instagram-card-type {
+  position: absolute;
+  top: .65rem;
+  left: .7rem;
+  padding: .25rem .52rem;
+  border-radius: 2rem;
+  background: rgb(16 26 44 / .92);
+  color: var(--instagram-text);
+  font-size: .74rem;
+  font-weight: 620;
+}
+.instagram-card-caption {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: .52rem;
+  padding: .78rem .9rem .9rem;
+}
+.instagram-card-title {
+  font-size: clamp(1.14rem, 1.7vw, 1.58rem);
+  font-weight: 530;
+  line-height: 1.12;
+  letter-spacing: -.04em;
+}
+.instagram-card-action { margin-top: auto; color: var(--instagram-muted); font-size: .84rem; font-weight: 540; }
 .instagram-card-action span { padding-left: .22rem; }
 
 body:has(.instagram-dialog[open]) { overflow: hidden; }
@@ -904,7 +931,6 @@ body:has(.project-dialog[open]) { overflow: hidden; }
   [data-layout="grade"] { grid-template-columns: repeat(2,minmax(0, 1fr)); }
   .studio-team { grid-template-columns: 1fr; }
   .studio-team-photo { max-width: 21rem; }
-  .instagram-card { min-height: 10.75rem; }
   .contact-layout, .project-sheet-layout { grid-template-columns: 1fr; }
   .footer-main { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .footer-main nav { grid-column: 1 / -1; }
@@ -923,3 +949,20 @@ body:has(.project-dialog[open]) { overflow: hidden; }
 @media (max-height: 560px) and (min-width: 761px) {
   .opening { min-height: max(34rem, var(--screen)); }
 }
+
+/* Pointer-only preview. The native details always hold the full bios. */
+.team-preview {
+  position: fixed;
+  z-index: 12;
+  inset: 0 auto auto 0;
+  width: min(17rem, calc(100vw - 24px));
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent-ink);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 12px 30px rgb(10 29 55 / .16);
+  pointer-events: none;
+}
+.team-preview strong { display: block; margin-bottom: .24rem; font-size: 1.08rem; }
+.team-preview span { display: block; font-size: .88rem; line-height: 1.4; }

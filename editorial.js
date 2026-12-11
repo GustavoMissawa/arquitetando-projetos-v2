@@ -142,6 +142,80 @@ export function initStudioCounters(notes, motion) {
   });
 }
 
+export function initTeamPreview(list, motion, clock) {
+  const fine = matchMedia("(hover: hover) and (pointer: fine)");
+  const card = document.createElement("div");
+  const name = document.createElement("strong");
+  const description = document.createElement("span");
+  card.className = "team-preview";
+  card.hidden = true;
+  card.setAttribute("aria-hidden", "true");
+  card.append(name, description);
+  document.body.append(card);
+
+  let row;
+  let dismissedRow;
+  let width = 0;
+  let height = 0;
+  let clientX = 0;
+  let clientY = 0;
+  let x;
+  let y;
+
+  function hide() {
+    row = null;
+    x = y = undefined;
+    card.hidden = true;
+  }
+
+  list.addEventListener("pointermove", (event) => {
+    const summary = event.target.closest("summary[data-team-preview]");
+    if (dismissedRow && summary !== dismissedRow) dismissedRow = null;
+    if (!summary || summary === dismissedRow || event.pointerType !== "mouse" || !fine.matches || motion.reduced) {
+      hide();
+      return;
+    }
+    clientX = event.clientX;
+    clientY = event.clientY;
+    if (row !== summary) {
+      row = summary;
+      name.textContent = row.textContent.trim();
+      description.textContent = row.dataset.teamPreview;
+      card.hidden = false;
+      width = card.offsetWidth;
+      height = card.offsetHeight;
+      if (height + 20 > window.innerHeight) return hide();
+    }
+    clock.request();
+  }, { passive: true });
+
+  for (const type of ["pointerleave", "pointerdown", "keydown"]) list.addEventListener(type, hide);
+  list.addEventListener("pointerleave", () => { dismissedRow = null; });
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !row) return;
+    dismissedRow = row;
+    hide();
+  }, { capture: true });
+  window.addEventListener("scroll", hide, { passive: true });
+  window.addEventListener("resize", hide, { passive: true });
+  window.addEventListener("blur", hide);
+  fine.addEventListener("change", hide);
+  motion.addEventListener("change", hide);
+
+  clock.add(({ width: viewportWidth, height: viewportHeight }) => {
+    if (!row) return;
+    const desiredX = Math.max(10, Math.min(viewportWidth - width - 10,
+      clientX + width + 32 <= viewportWidth ? clientX + 22 : clientX - width - 22));
+    const desiredY = Math.max(10, Math.min(viewportHeight - height - 10, clientY - height * .42));
+    x = x === undefined ? desiredX : x + (desiredX - x) * .32;
+    y = y === undefined ? desiredY : y + (desiredY - y) * .32;
+    const moving = Math.abs(desiredX - x) + Math.abs(desiredY - y) > .6;
+    if (!moving) [x, y] = [desiredX, desiredY];
+    card.style.transform = "translate3d(" + x + "px," + y + "px,0)";
+    if (moving) clock.request();
+  });
+}
+
 export function initMethod(section, motion, clock) {
   const film = section.querySelector(".method-film");
   const panel = film.querySelector(".method-panel");
@@ -154,6 +228,10 @@ export function initMethod(section, motion, clock) {
   let current = -1;
   let distance = 0;
   let stickyTop = 0;
+  let centers = [];
+  let viewWidth = 0;
+  let maxShift = 0;
+  let filmTop = null;
 
   function mark(index) {
     if (current === index) return;
@@ -187,22 +265,28 @@ export function initMethod(section, motion, clock) {
       return;
     }
     distance = Math.round(innerHeight * 2.6);
-    film.style.setProperty("--travel", distance + "px");
+    const nextTravel = distance + "px";
+    if (film.style.getPropertyValue("--travel") !== nextTravel) film.style.setProperty("--travel", nextTravel);
+    viewWidth = windowBox.clientWidth;
+    maxShift = Math.max(0, strip.scrollWidth - viewWidth);
+    centers = cards.map((card) => card.offsetLeft + card.offsetWidth / 2);
     clock.request();
   }
 
-  function paint({ height }) {
+  function readFilm({ height }) {
+    filmTop = null;
     if (!film.hasAttribute("data-scroll")) return;
     const frame = film.getBoundingClientRect();
-    if (frame.top >= height || frame.bottom <= 0) return;
-    const progress = clamp((stickyTop - frame.top) / distance);
+    if (frame.top < height && frame.bottom > 0) filmTop = frame.top;
+  }
+
+  function paint() {
+    if (filmTop === null) return;
+    const progress = clamp((stickyTop - filmTop) / distance);
     const position = progress * (cards.length - 1);
     const index = Math.min(cards.length - 2, Math.floor(position));
-    const max = Math.max(0, strip.scrollWidth - windowBox.clientWidth);
-    const first = cards[index].offsetLeft + cards[index].offsetWidth / 2;
-    const second = cards[index + 1].offsetLeft + cards[index + 1].offsetWidth / 2;
-    const activeCenter = first + (second - first) * (position - index);
-    const shift = Math.max(0, Math.min(max, activeCenter - windowBox.clientWidth / 2));
+    const activeCenter = centers[index] + (centers[index + 1] - centers[index]) * (position - index);
+    const shift = Math.max(0, Math.min(maxShift, activeCenter - viewWidth / 2));
     strip.style.transform = "translate3d(" + -shift + "px, 0, 0)";
     line.style.transform = "scaleX(" + progress + ")";
     mark(Math.round(position));
@@ -212,7 +296,7 @@ export function initMethod(section, motion, clock) {
     if (!film.hasAttribute("data-scroll")) return;
     const start = window.scrollY + film.getBoundingClientRect().top - stickyTop;
     window.scrollTo({ top: start + distance * index / (cards.length - 1), behavior: "instant" });
-    paint({ height: innerHeight });
+    clock.request();
   }
 
   buttons.forEach((button, index) => button.addEventListener("click", () => seek(index)));
@@ -227,6 +311,7 @@ export function initMethod(section, motion, clock) {
   window.addEventListener("resize", measure, { passive: true });
   motion.addEventListener("change", measure);
   document.fonts?.ready.then(measure);
+  clock.measure(readFilm);
   clock.add(paint);
   measure();
 }
@@ -337,20 +422,34 @@ export function initContact(contact, footer, motion, clock) {
   const frame = footer.querySelector(".footer-signature");
   let prefersStatic = false;
 
-  function paint({ height, width }) {
+  let skyProgress;
+  let signatureProgress;
+  clock.measure(({ height, width }) => {
+    skyProgress = signatureProgress = null;
     if (motion.reduced) return;
-    const box = sky.getBoundingClientRect();
-    if (width > 760 && box.top < height && box.bottom > 0) {
-      const progress = clamp((height - box.top - 68) / (height + box.height - 68));
+    if (width > 760) {
+      const box = sky.getBoundingClientRect();
+      if (box.top < height && box.bottom > 0) {
+        skyProgress = clamp((height - box.top - 68) / (height + box.height - 68));
+      }
+    }
+    if (!prefersStatic) {
+      const mark = frame.getBoundingClientRect();
+      if (mark.top < height - 24 && mark.bottom > 0) {
+        signatureProgress = smoothstep(clamp((height - mark.top - 24) / Math.max(42, signature.offsetHeight * .85)));
+      }
+    }
+  });
+
+  function paint() {
+    if (skyProgress !== null) {
       for (const { image, depth } of photos) {
-        const dy = (1 - progress * 2) * 58 * depth;
+        const dy = (1 - skyProgress * 2) * 58 * depth;
         image.style.translate = "-50% " + dy + "px";
       }
     }
-    const mark = frame.getBoundingClientRect();
-    if (!prefersStatic && mark.top < height - 24 && mark.bottom > 0) {
-      const progress = smoothstep(clamp((height - mark.top - 24) / Math.max(42, signature.offsetHeight * .85)));
-      signature.style.translate = "0 " + (1 - progress) * 32 + "%";
+    if (signatureProgress !== null) {
+      signature.style.translate = "0 " + (1 - signatureProgress) * 32 + "%";
     }
   }
 

@@ -16,6 +16,8 @@ export function initWalkthrough(walk, desktop, motion, clock) {
     angle: Number.parseFloat(image.style.getPropertyValue("--angle")),
     alpha: Number(image.style.getPropertyValue("--alpha")),
   }));
+  const narrowWall = matchMedia("(max-width: 760px)");
+  const mobilePlates = plates.filter(({ image }) => image.classList.contains("plate-mobile"));
   const origins = [[-31, -17], [30, -9], [-30, 12]];
   const chapters = [...walk.querySelectorAll(".chapter")].map((section, index, all) => {
     const photo = section.querySelector(".chapter-media img");
@@ -37,14 +39,22 @@ export function initWalkthrough(walk, desktop, motion, clock) {
   let driftY = 0;
   let camera = 0;
 
-  function paint({ height, width }) {
+  let geometry;
+  function measure({ height }) {
+    geometry = null;
     if (motion.reduced) return;
     const viewport = walk.getBoundingClientRect();
     if (viewport.bottom <= 0 || viewport.top >= height) return;
     const enhanced = walk.hasAttribute("data-motion");
     const hero = opening.getBoundingClientRect();
     if (!enhanced && hero.bottom <= 0) return;
+    const tops = enhanced ? chapters.map(({ section }) => section.getBoundingClientRect().top / height) : [];
+    geometry = { viewport, hero, enhanced, tops };
+  }
 
+  function paint({ height, width }) {
+    if (!geometry) return;
+    const { viewport, hero, enhanced, tops } = geometry;
     const travel = clamp(-hero.top / hero.height);
     const exit = smoothstep(clamp((travel - .08) / .75));
     const focusInOpening = opening.contains(document.activeElement);
@@ -55,10 +65,8 @@ export function initWalkthrough(walk, desktop, motion, clock) {
 
     let coverStrength = 0;
     if (enhanced) {
-      const frames = chapters.map(({ section, image, origin }) => ({
-        image, origin, top: section.getBoundingClientRect().top / height,
-      }));
-      for (const { image, origin, top } of frames) {
+      for (const [index, { image, origin }] of chapters.entries()) {
+        const top = tops[index];
         const approach = smoothstep(clamp((.68 - top) / .68));
         const departure = clamp((-top - .72) / 1.42);
         const passing = departure * departure;
@@ -68,6 +76,7 @@ export function initWalkthrough(walk, desktop, motion, clock) {
         const turn = origin[0] > 0 ? -23 : 23;
         const scale = .23 + approach * .77 + passing * .67;
         image.style.opacity = opacity;
+        if (!opacity) continue;
         image.style.transform = "translate3d(" + origin[0] * distance + "%, " + origin[1] * distance
           + "%, 0) rotateY(" + turn * distance + "deg) scale(" + scale + ")";
         image.style.zIndex = 10 + Math.round(approach * 20);
@@ -84,7 +93,7 @@ export function initWalkthrough(walk, desktop, motion, clock) {
     driftX += (targetX - driftX) * .22;
     driftY += (targetY - driftY) * .22;
     const cursorInfluence = 1 - coverStrength;
-    for (const { image, depth, x, y, angle, alpha } of plates) {
+    for (const { image, depth, x, y, angle, alpha } of (narrowWall.matches ? mobilePlates : plates)) {
       const distance = camera * depth * .61;
       const cycle = distance % 1.26;
       const spread = cycle * .88;
@@ -144,7 +153,7 @@ export function initWalkthrough(walk, desktop, motion, clock) {
     if (!await prepared || !desktop.matches || motion.reduced) return;
 
     walk.setAttribute("data-motion", "");
-    paint({ height: innerHeight, width: document.documentElement.clientWidth });
+    clock.request();
   }
 
   walk.addEventListener("pointermove", (event) => {
@@ -158,6 +167,7 @@ export function initWalkthrough(walk, desktop, motion, clock) {
   opening.addEventListener("focusout", clock.request);
   desktop.addEventListener("change", sync);
   motion.addEventListener("change", sync);
+  clock.measure(measure);
   clock.add(paint);
   sync();
 }
