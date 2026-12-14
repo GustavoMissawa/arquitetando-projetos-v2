@@ -227,6 +227,15 @@ export function initMethod(section, motion) {
   const rotation = ruler.querySelector(".method-rotation");
   const line = ruler.querySelector(".method-progress i");
   if (cards.length < 2 || cards.length !== buttons.length) return;
+  const titles = cards.map((card) => card.querySelector("h3").textContent.trim());
+  const photos = cards.map((card) => {
+    const button = document.createElement("button");
+    button.className = "method-photo-control";
+    button.type = "button";
+    button.setAttribute("aria-controls", strip.id);
+    card.querySelector(".step-image").append(button);
+    return button;
+  });
 
   let current = 0;
   let shifts = [];
@@ -263,6 +272,10 @@ export function initMethod(section, motion) {
     buttons.forEach((button, i) => i === index
       ? button.setAttribute("aria-current", "step")
       : button.removeAttribute("aria-current"));
+    photos.forEach((photo, i) => {
+      const next = (i + 1) % cards.length;
+      photo.setAttribute("aria-label", i === index ? "Próxima etapa: " + titles[next] : "Ver etapa: " + titles[i]);
+    });
     line.style.transform = "scaleX(" + index / (cards.length - 1) + ")";
     setPosition();
   }
@@ -275,6 +288,12 @@ export function initMethod(section, motion) {
 
   buttons.forEach((button, index) => button.addEventListener("click", () => {
     show(index);
+    schedule();
+  }));
+  photos.forEach((photo, index) => photo.addEventListener("click", () => {
+    const target = index === current ? (index + 1) % cards.length : index;
+    show(target);
+    if (document.activeElement === photo && target !== index) photos[target].focus({ preventScroll: true });
     schedule();
   }));
   rotation.addEventListener("click", () => {
@@ -295,7 +314,8 @@ export function initMethod(section, motion) {
     focusStopsRotation = true;
     schedule();
     const index = cards.indexOf(event.target.closest(".step"));
-    if (index >= 0 && index !== current && shifts[index] !== shifts[current]) show(index);
+    if (index >= 0 && index !== current && shifts[index] !== shifts[current]
+      && event.target.matches(":focus-visible")) show(index);
   });
   film.addEventListener("focusout", (event) => {
     if (film.contains(event.relatedTarget)) return;

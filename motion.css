@@ -81,13 +81,29 @@ html, body { overflow-x: clip; }
 
 .method-film[data-carousel] .method-window { overflow: clip; }
 .method-film[data-carousel] .steps { position: relative; }
-.method-film[data-carousel] .step-image { max-height: clamp(11rem, 31svh, 22rem); }
+.method-film[data-carousel] .step-image { position: relative; max-height: clamp(11rem, 31svh, 22rem); }
+.method-photo-control {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.method-photo-control:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: -5px;
+  box-shadow: inset 0 0 0 3px var(--ink);
+}
 .method-film[data-carousel] .step:not([data-current]) .step-image { opacity: .5; }
 @media (prefers-reduced-motion: no-preference) {
   :root:not(.reduce-motion) .method-film[data-carousel] .step-image { transition: opacity 185ms var(--ease); }
   :root:not(.reduce-motion) .method-film[data-carousel] .steps,
   :root:not(.reduce-motion) .method-progress i { transition: transform 280ms var(--ease); }
-  :root:not(.reduce-motion) .method-film[data-carousel] .steps:focus-within { transition: none; }
+  :root:not(.reduce-motion) .method-film[data-carousel] .steps:has(:focus-visible) { transition: none; }
 }
 .method-ruler { padding-top: .85rem; }
 .method-progress {

@@ -1,7 +1,7 @@
 import { initProjectViewer } from "./gallery.js";
 import { initWalkthrough } from "./scene.js";
 import { createFrameClock, initReveals } from "./motion.js";
-import { initStudio, initStudioCounters, initTeamPreview, initMethod, initProjectIndex, initContact } from "./editorial.js?v=etapas-2";
+import { initStudio, initStudioCounters, initTeamPreview, initMethod, initProjectIndex, initContact } from "./editorial.js?v=etapas-fotos";
 
 import { initInstagram } from "./instagram.js";
 
