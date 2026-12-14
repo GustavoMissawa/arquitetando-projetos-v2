@@ -216,104 +216,109 @@ export function initTeamPreview(list, motion, clock) {
   });
 }
 
-export function initMethod(section, motion, clock) {
-  const film = section.querySelector(".method-film");
-  const panel = film.querySelector(".method-panel");
-  const windowBox = panel.querySelector(".method-window");
-  const strip = panel.querySelector(".steps");
+export function initMethod(section, motion) {
+  const film = section?.querySelector(".method-film");
+  if (!film) return;
+  const windowBox = film.querySelector(".method-window");
+  const strip = windowBox.querySelector(".steps");
   const cards = [...strip.children];
-  const ruler = panel.querySelector(".method-ruler");
-  const buttons = [...ruler.querySelectorAll("button")];
+  const ruler = film.querySelector(".method-ruler");
+  const buttons = [...ruler.querySelectorAll(".method-buttons button")];
+  const rotation = ruler.querySelector(".method-rotation");
   const line = ruler.querySelector(".method-progress i");
-  let current = -1;
-  let distance = 0;
-  let stickyTop = 0;
-  let centers = [];
-  let viewWidth = 0;
-  let maxShift = 0;
-  let filmTop = null;
+  if (cards.length < 2 || cards.length !== buttons.length) return;
 
-  function mark(index) {
-    if (current === index) return;
+  let current = 0;
+  let shifts = [];
+  let timer;
+  let visible = false;
+  let hovering = false;
+  let paused = false;
+  let focusStopsRotation = false;
+  const delay = 6500;
+
+  function schedule() {
+    clearTimeout(timer);
+    if (motion.reduced || paused || hovering || focusStopsRotation || !visible || document.hidden) return;
+    timer = setTimeout(() => {
+      show((current + 1) % cards.length);
+      schedule();
+    }, delay);
+  }
+
+  function setPosition() {
+    strip.style.transform = "translate3d(" + -(shifts[current] ?? 0) + "px, 0, 0)";
+  }
+
+  function measure() {
+    const width = windowBox.clientWidth;
+    const maxShift = Math.max(0, strip.scrollWidth - width);
+    shifts = cards.map((card) => Math.max(0, Math.min(maxShift, card.offsetLeft + card.offsetWidth / 2 - width / 2)));
+    setPosition();
+  }
+
+  function show(index) {
     current = index;
     cards.forEach((card, i) => card.toggleAttribute("data-current", i === index));
     buttons.forEach((button, i) => i === index
       ? button.setAttribute("aria-current", "step")
       : button.removeAttribute("aria-current"));
+    line.style.transform = "scaleX(" + index / (cards.length - 1) + ")";
+    setPosition();
   }
 
-  function disable() {
-    film.removeAttribute("data-scroll");
-    film.style.removeProperty("--travel");
-    strip.style.removeProperty("transform");
-    line.style.removeProperty("transform");
-    ruler.hidden = true;
-    mark(0);
+  function syncRotation() {
+    rotation.hidden = motion.reduced || !("IntersectionObserver" in window);
+    rotation.textContent = paused ? "Retomar rotação" : "Pausar rotação";
+    schedule();
   }
 
-  function measure() {
-    if (motion.reduced || innerHeight < 580 || cards.length < 2) {
-      disable();
-      return;
-    }
-    if (current < 0) mark(0);
-    film.setAttribute("data-scroll", "");
-    ruler.hidden = false;
-    stickyTop = Number.parseFloat(getComputedStyle(panel).top);
-    if (panel.offsetHeight + stickyTop + 8 > innerHeight) {
-      disable();
-      return;
-    }
-    distance = Math.round(innerHeight * 2.6);
-    const nextTravel = distance + "px";
-    if (film.style.getPropertyValue("--travel") !== nextTravel) film.style.setProperty("--travel", nextTravel);
-    viewWidth = windowBox.clientWidth;
-    maxShift = Math.max(0, strip.scrollWidth - viewWidth);
-    centers = cards.map((card) => card.offsetLeft + card.offsetWidth / 2);
-    clock.request();
-  }
-
-  function readFilm({ height }) {
-    filmTop = null;
-    if (!film.hasAttribute("data-scroll")) return;
-    const frame = film.getBoundingClientRect();
-    if (frame.top < height && frame.bottom > 0) filmTop = frame.top;
-  }
-
-  function paint() {
-    if (filmTop === null) return;
-    const progress = clamp((stickyTop - filmTop) / distance);
-    const position = progress * (cards.length - 1);
-    const index = Math.min(cards.length - 2, Math.floor(position));
-    const activeCenter = centers[index] + (centers[index + 1] - centers[index]) * (position - index);
-    const shift = Math.max(0, Math.min(maxShift, activeCenter - viewWidth / 2));
-    strip.style.transform = "translate3d(" + -shift + "px, 0, 0)";
-    line.style.transform = "scaleX(" + progress + ")";
-    mark(Math.round(position));
-  }
-
-  function seek(index) {
-    if (!film.hasAttribute("data-scroll")) return;
-    const start = window.scrollY + film.getBoundingClientRect().top - stickyTop;
-    window.scrollTo({ top: start + distance * index / (cards.length - 1), behavior: "instant" });
-    clock.request();
-  }
-
-  buttons.forEach((button, index) => button.addEventListener("click", () => seek(index)));
-  strip.addEventListener("focusin", (event) => {
-    const index = cards.indexOf(event.target.closest(".step"));
-    if (index < 0 || !film.hasAttribute("data-scroll")) return;
-    const link = event.target.getBoundingClientRect();
-    const bounds = windowBox.getBoundingClientRect();
-    if (link.left < bounds.left || link.right > bounds.right) seek(index);
+  buttons.forEach((button, index) => button.addEventListener("click", () => {
+    show(index);
+    schedule();
+  }));
+  rotation.addEventListener("click", () => {
+    paused = !paused;
+    if (!paused) focusStopsRotation = false;
+    syncRotation();
   });
-
-  window.addEventListener("resize", measure, { passive: true });
-  motion.addEventListener("change", measure);
+  film.addEventListener("pointerenter", (event) => {
+    if (event.pointerType !== "mouse") return;
+    hovering = true;
+    schedule();
+  });
+  film.addEventListener("pointerleave", () => {
+    hovering = false;
+    schedule();
+  });
+  film.addEventListener("focusin", (event) => {
+    focusStopsRotation = true;
+    schedule();
+    const index = cards.indexOf(event.target.closest(".step"));
+    if (index >= 0 && index !== current && shifts[index] !== shifts[current]) show(index);
+  });
+  film.addEventListener("focusout", (event) => {
+    if (film.contains(event.relatedTarget)) return;
+    focusStopsRotation = false;
+    schedule();
+  });
+  document.addEventListener("visibilitychange", schedule);
+  motion.addEventListener("change", syncRotation);
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting && entry.intersectionRatio >= .45;
+      schedule();
+    }, { threshold: .45 });
+    observer.observe(windowBox);
+  }
+  if ("ResizeObserver" in window) new ResizeObserver(measure).observe(windowBox);
+  else window.addEventListener("resize", measure, { passive: true });
   document.fonts?.ready.then(measure);
-  clock.measure(readFilm);
-  clock.add(paint);
+  film.setAttribute("data-carousel", "");
+  ruler.hidden = false;
   measure();
+  show(0);
+  syncRotation();
 }
 
 export function initProjectIndex(section, motion, clock) {

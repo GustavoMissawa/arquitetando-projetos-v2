@@ -1,7 +1,7 @@
 import { initProjectViewer } from "./gallery.js";
 import { initWalkthrough } from "./scene.js";
 import { createFrameClock, initReveals } from "./motion.js";
-import { initStudio, initStudioCounters, initTeamPreview, initMethod, initProjectIndex, initContact } from "./editorial.js";
+import { initStudio, initStudioCounters, initTeamPreview, initMethod, initProjectIndex, initContact } from "./editorial.js?v=etapas-2";
 
 import { initInstagram } from "./instagram.js";
 
@@ -84,7 +84,7 @@ initWalkthrough(document.querySelector(".walkthrough"), desktop, motion, clock);
 initStudio(document.querySelector(".studio"), motion, clock);
 initStudioCounters(document.querySelector(".studio-notes"), motion);
 initTeamPreview(document.querySelector(".team-list"), motion, clock);
-initMethod(document.querySelector(".method"), motion, clock);
+initMethod(document.querySelector(".method"), motion);
 initInstagram(document.querySelector(".instagram"), document.querySelector(".instagram-dialog"), motion);
 initProjectIndex(document.querySelector(".portfolio"), motion, clock);
 initContact(document.querySelector(".contact"), document.querySelector(".site-footer"), motion, clock);
